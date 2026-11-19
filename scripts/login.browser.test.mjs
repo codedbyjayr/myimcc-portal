@@ -100,7 +100,7 @@ try {
 
   startupFails = false;
   await page.reload();
-  const email = page.getByRole('textbox', { name: 'School email (optional)' });
+  const email = page.getByRole('textbox', { name: 'Institutional School Email (Optional hint)' });
   const signIn = page.getByRole('button', { name: 'Sign In with Google Account' });
   await page.keyboard.press('Tab');
   assert(await email.evaluate(input => input === document.activeElement));
