@@ -36,7 +36,6 @@
   const challengeError = document.getElementById('challengeError');
 
   const retrySsoBtn = document.getElementById('retrySsoBtn');
-  const resetMfaBtn = document.getElementById('resetMfaBtn');
   const skipEnrollBtn = document.getElementById('skipEnrollBtn');
 
   let activeEmail = '';
@@ -164,22 +163,13 @@
         // Previously these roles were routed straight through at AAL1,
         // which is why the login page claimed MFA was required for
         // faculty while the code never enforced it.
-        const unverifiedFactors = (factorData?.totp || []).filter(f => f.status === 'unverified');
-        for (const factor of unverifiedFactors) {
-          await supabaseClient.auth.mfa.unenroll({ factorId: factor.id });
-        }
-        await startEnrollment(false);
+        await startEnrollment(false, factorData.all);
         return;
       }
 
       if (role === 'student') {
         // Students are invited (opt-in) to set up MFA for extra security, but can skip
-        // Clean up any unverified stale factors before starting new enrollment
-        const unverifiedFactors = (factorData?.totp || []).filter(f => f.status === 'unverified');
-        for (const factor of unverifiedFactors) {
-          await supabaseClient.auth.mfa.unenroll({ factorId: factor.id });
-        }
-        await startEnrollment(true);
+        await startEnrollment(true, factorData.all);
       } else {
         // Unrecognised role with no MFA requirement: let the router decide,
         // which will send it to approval rather than to a portal.
@@ -392,10 +382,15 @@
 
   demoStudentBtn?.addEventListener('click', loginAsDemoStudent);
 
-  async function startEnrollment(canSkip = false) {
+  async function startEnrollment(canSkip, factors = []) {
     try {
       if (skipEnrollBtn) {
         skipEnrollBtn.style.display = canSkip ? 'inline-block' : 'none';
+      }
+      // Clean up any unverified stale factors before starting new enrollment.
+      for (const factor of factors.filter(f => f.factor_type === 'totp' && f.status === 'unverified')) {
+        const { error } = await supabaseClient.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) throw error;
       }
       const { data, error } = await supabaseClient.auth.mfa.enroll({ factorType: 'totp' });
       if (error) throw error;
@@ -484,24 +479,6 @@
         await routeUserByProfile(user);
       } catch (err) {
         showError(challengeError, err.message || 'Invalid TOTP code. Try again.');
-      }
-    });
-  }
-
-  if (resetMfaBtn) {
-    resetMfaBtn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      if (!confirm('Are you sure you want to reset your 2FA pairing key?')) return;
-
-      try {
-        const { data: factorData } = await supabaseClient.auth.mfa.listFactors();
-        const totpFactors = factorData?.totp || [];
-        for (const f of totpFactors) {
-          await supabaseClient.auth.mfa.unenroll({ factorId: f.id });
-        }
-        await startEnrollment();
-      } catch (err) {
-        showError(challengeError, err.message || 'Could not reset 2FA.');
       }
     });
   }

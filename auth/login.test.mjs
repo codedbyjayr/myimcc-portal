@@ -13,7 +13,7 @@ const requiredIds = [
   'ssoForm', 'emailInput', 'ssoBtn', 'ssoBtnText', 'ssoError',
   'enrollForm', 'enrollQrImg', 'enrollSecret', 'enrollCodeInput', 'enrollError', 'enrollBtn',
   'challengeForm', 'challengeCodeInput', 'challengeError', 'challengeBtn',
-  'retrySsoBtn', 'resetMfaBtn', 'skipEnrollBtn', 'toggleSecretBtn'
+  'retrySsoBtn', 'skipEnrollBtn', 'toggleSecretBtn'
 ];
 
 for (const id of requiredIds) {

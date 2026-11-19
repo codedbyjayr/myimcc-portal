@@ -15,7 +15,7 @@ const errors = [];
 let startupFails = true;
 let hasVerifiedFactor = true;
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(10000);
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
@@ -64,8 +64,17 @@ try {
                 assertCallbackReturned();
                 return { data: { currentLevel: 'aal1' } };
               },
-              listFactors: async () => ({ data: { totp: ${hasVerifiedFactor} ? [{ id: 'factor', status: 'verified' }] : [] } }),
-              enroll: async () => ({ data: { id: 'factor', totp: { secret: 'FICTIONAL', qr_code: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' } } }),
+              listFactors: async () => ({ data: ${hasVerifiedFactor} ? {
+                totp: [{ id: 'factor', status: 'verified' }],
+              } : {
+                totp: [],
+                all: [{ id: 'unfinished', factor_type: 'totp', status: 'unverified' }],
+              } }),
+              unenroll: async ({ factorId }) => { loginFixture.removedFactor = factorId; return { error: null }; },
+              enroll: async () => {
+                if (loginFixture.removedFactor !== 'unfinished') throw new Error('Unfinished factor still present');
+                return { data: { id: 'factor', totp: { secret: 'FICTIONAL', qr_code: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' } } };
+              },
               challenge: async ({ factorId }) => {
                 if (factorId !== 'factor') throw new Error('Unexpected factor');
                 loginFixture.challenges++;
@@ -87,8 +96,23 @@ try {
   assert(await page.locator('#ssoBtn').isDisabled());
   await page.getByText('Undergraduate Programs', { exact: true }).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await page.getByRole('link', { name: 'Contact IT Services' }).getAttribute('href'), 'mailto:support@imcc.edu.ph');
 
   startupFails = false;
+  await page.reload();
+  const email = page.getByRole('textbox', { name: 'School email (optional)' });
+  const signIn = page.getByRole('button', { name: 'Sign In with Google Account' });
+  await page.keyboard.press('Tab');
+  assert(await email.evaluate(input => input === document.activeElement));
+  await page.keyboard.press('Tab');
+  assert(await signIn.evaluate(button => button.matches(':focus-visible') && getComputedStyle(button).outlineWidth === '2px'));
+  assert((await signIn.boundingBox()).height >= 44);
+  await page.keyboard.press('Enter');
+  await page.getByRole('alert').filter({ hasText: 'Test Google response' }).waitFor();
+  assert.deepEqual(await page.evaluate(() => loginFixture.oauth.options.queryParams), { hd: 'imcc.edu.ph' });
+  await page.setViewportSize({ width: 667, height: 375 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   await page.getByRole('heading', { name: 'Academic Gateway' }).waitFor();
@@ -105,6 +129,10 @@ try {
 
   await page.goto(origin + '/?code=fixture#forwarded');
   await page.getByRole('heading', { name: 'Two-Factor Verification' }).waitFor();
+  assert.equal(
+    await page.getByRole('link', { name: /Lost access to your authenticator/ }).getAttribute('href'),
+    'mailto:support@imcc.edu.ph',
+  );
   assert.equal(await page.evaluate(() => loginFixture.callbackUrl), '?code=fixture#forwarded');
   assert.equal(page.url(), origin + '/auth/login.html');
   assert.equal(await page.evaluate(() => loginFixture.challenges), 1);
@@ -116,6 +144,8 @@ try {
   hasVerifiedFactor = false;
   await page.goto(origin + '/auth/login.html?code=fixture');
   await page.getByRole('heading', { name: 'Sync 2FA App' }).waitFor();
+  assert.equal(await page.evaluate(() => loginFixture.removedFactor), 'unfinished');
+  await page.waitForFunction(() => document.getElementById('enrollQrImg').naturalWidth > 0);
   assert(await page.locator('#skipEnrollBtn').isHidden(), 'Faculty MFA setup is required');
   await page.locator('#enrollCodeInput').fill('123456');
   await page.locator('#enrollBtn').click();

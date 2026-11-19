@@ -36,7 +36,7 @@ Several TSX components render markup for existing JavaScript controllers. Those 
 
 Student announcements, upcoming deadlines, and notifications now render in the [Student summary view](../student/summary-view.tsx). Notification refresh failures retain the last loaded list and unread count.
 
-**Student Quick Links** renders “Links coming soon” when no eligible links are configured. When the URLs arrive, add them to the existing `sso_links` configuration with a `label`, an absolute HTTP or HTTPS `url`, `student` in the comma-separated `roles`, `is_active = true`, and a `sort_order`. Keep the existing Library and Email exclusions. Adding URLs requires no frontend edit.
+**Quick Links (production configuration verified 2026-11-19).** Students have [Career Hub](https://imcc-careerhub.vercel.app/). [LMS](https://lms-ai-backend-git-main-francis-co.vercel.app/) is configured only for Dean and Teacher quick links. Career Hub retains its existing faculty visibility. The applied configuration is recorded in [student-faculty-quick-links.sql](../supabase/hotfixes/student-faculty-quick-links.sql); frontend deployments do not execute this SQL. Keep the existing Library and Email exclusions. Empty configurations still show “Links coming soon”.
 
 The next step is a release checkout and signed-in preview. Keep Registrar Appointments and Messages disabled as Coming Soon.
 
